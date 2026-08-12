@@ -1,0 +1,49 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = """
+    --strict-markers
+    --screenshot=only-on-failure
+    --video=retain-on-failure
+    --tracing=retain-on-failure
+    --output=reports/playwright
+    --html=reports/pytest-report.html
+    --self-contained-html
+    --reruns=1
+    --reruns-delay=3
+"""
+markers = [
+    "smoke: fast, must-pass subset covering the core employee lifecycle",
+    "regression: broader coverage, not required on every push",
+    "auth: login/logout",
+    "employee: PIM employee create/update/delete",
+    "user_management: Admin > User Management",
+    "role_based: role-based access validation (Admin vs ESS)",
+    "api: exercises the internal OrangeHRM API directly",
+    "ui: UI-only assertions, no API involved",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+# Application code (pages/, utils/, fixtures/, config/, scripts/) stays
+# fully --strict. tests/ is intentionally excluded, not loosened in place:
+# there's no tests/__init__.py (see pytest's pythonpath-based rootless
+# collection above), so mypy can't address these files as a "tests.*"
+# package to scope a targeted override to -- and test functions consume
+# pytest fixtures (admin_page, browser, created_employee, ...) whose types
+# pytest itself doesn't expose cleanly, so annotating every one for
+# --strict's sake is friction with no real payoff. `make typecheck` covers
+# the application code the strict guarantee actually matters for.
+exclude = ["k6", "tests"]
+
+[[tool.mypy.overrides]]
+module = "pytest_playwright.*"
+ignore_missing_imports = true

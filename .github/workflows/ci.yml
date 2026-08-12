@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "pytest marker expression (e.g. 'smoke', 'smoke or regression')"
+        required: false
+        default: "smoke"
+  schedule:
+    # Full regression, once a day -- not on every push, out of consideration
+    # for a shared public demo instance other people also use (see README
+    # "CI/CD").
+    - cron: "0 3 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: python scripts/check_pom_boundary.py
+      - run: mypy .
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      ORANGEHRM_BASE_URL: https://opensource-demo.orangehrmlive.com
+      ORANGEHRM_ADMIN_USER: Admin
+      ORANGEHRM_ADMIN_PASSWORD: admin123
+      HEADLESS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: playwright install --with-deps chromium
+      - name: Run tests
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MARKER="${{ github.event.inputs.tags || 'smoke or regression' }}"
+          else
+            MARKER="smoke"
+          fi
+          pytest -n auto -m "$MARKER" --browser chromium
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            reports/pytest-report.html
+            reports/playwright/
+            reports/failed_tests.log
+          retention-days: 14
+          if-no-files-found: ignore

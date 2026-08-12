@@ -1,0 +1,41 @@
+name: K6 Performance Tests
+
+# Deliberately decoupled from ci.yml and never triggered by push: these
+# scripts generate write load (employee creation) against a shared public
+# demo instance -- running them on every commit would be poor citizenship
+# and would pollute the demo with load-test data on every push. See
+# README "K6 performance tests".
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 4 * * 1" # weekly, Monday 04:00 UTC
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6
+
+      - name: Run login perf test
+        run: |
+          mkdir -p reports/k6
+          k6 run --summary-export=reports/k6/login-summary.json k6/login_test.js
+
+      - name: Run employee-creation perf test
+        run: k6 run --summary-export=reports/k6/create-employee-summary.json k6/create_employee_test.js
+
+      - name: Upload k6 reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-reports
+          path: reports/k6/
+          retention-days: 14
+          if-no-files-found: ignore
