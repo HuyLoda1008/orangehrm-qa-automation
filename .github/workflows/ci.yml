@@ -70,3 +70,20 @@ jobs:
             reports/failed_tests.log
           retention-days: 14
           if-no-files-found: ignore
+
+  docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t orangehrm-qa-automation:ci .
+      # Actually running the suite inside the built image is manual-only:
+      # it hits the same shared live demo the `test` job above already
+      # covers on every push/PR, so doubling that automatically isn't
+      # worth it -- this job's always-on value is proving the image still
+      # builds; workflow_dispatch adds the stronger "runs correctly inside
+      # the container" check on demand.
+      - name: Run smoke suite inside the built image
+        if: github.event_name == 'workflow_dispatch'
+        run: docker run --rm orangehrm-qa-automation:ci

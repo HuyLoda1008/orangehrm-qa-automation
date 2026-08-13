@@ -36,8 +36,9 @@ fixtures/                   auth_fixtures, employee_fixtures, user_fixtures (+ c
 tests/                      conftest.py, test_auth.py, pim/, admin/
 scripts/check_pom_boundary.py   AST check: no page.click/fill/... inside tests/**
 k6/                          login + employee-creation performance tests (bonus)
+Dockerfile                  version-matched to the playwright== pin, runs `pytest -m smoke`
 .github/workflows/
-  ci.yml                     lint -> test (smoke on push/PR, scheduled full regression)
+  ci.yml                     lint -> test (smoke on push/PR, scheduled full regression) + docker build/run
   k6-perf.yml                separate, scheduled/manual only
 ```
 
@@ -82,6 +83,14 @@ make setup
 #     pip install -r requirements.txt -r requirements-dev.txt
 #     playwright install --with-deps chromium
 cp .env.example .env   # defaults already point at the public demo
+```
+
+Or via Docker, no local Python/Playwright install needed:
+
+```bash
+docker build -t orangehrm-qa-automation .
+docker run --rm orangehrm-qa-automation                 # smoke suite (the image's default CMD)
+docker run --rm orangehrm-qa-automation pytest -m regression --browser chromium
 ```
 
 Python 3.9+. For K6: `brew install k6` or see [k6.io/docs/get-started/installation](https://k6.io/docs/get-started/installation/).
@@ -173,6 +182,10 @@ dispatch or the daily 03:00 UTC schedule). Artifacts (HTML report,
 screenshots/videos/traces, `failed_tests.log`) upload on `if: always()`.
 Full regression runs on a schedule, not every push, out of consideration
 for the shared public instance.
+
+A `docker` job builds the image on every push/PR; it also runs the smoke
+suite inside that image, but only on manual `workflow_dispatch` — avoids
+doubling live-demo load on every push.
 
 `k6-perf.yml` is decoupled — manual dispatch + weekly schedule only, never
 on push, since perf tests write load to that same shared instance.
