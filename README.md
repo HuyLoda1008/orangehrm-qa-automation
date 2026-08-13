@@ -264,6 +264,18 @@ generic heuristic" and "wait for the actual condition that matters" —
 the same distinction this section opened with, found by hitting it, not
 by reasoning about it in the abstract.
 
+**A genuinely recurring one, seen twice in real CI runs (not just
+locally):** `test_delete_single_employee_removes_from_list` checked
+`api_client.employee_exists()` once, immediately after a UI-driven delete.
+Under CI's parallel `-n auto` execution this occasionally still returned
+`True` for a moment — the DELETE genuinely succeeded (confirmed via the UI
+row disappearing), but the API's read path took a beat to catch up under
+concurrent load, and it recurred even after the immediate `--reruns`
+retry. This is the API-side version of the exact same eventual-consistency
+class as the personal-details case above, so it gets the exact same fix:
+`OrangeHRMApiClient.wait_until_deleted()` polls instead of checking once,
+rather than leaning harder on retries to paper over a real, repeatable gap.
+
 **Failure artifacts.** `--screenshot=only-on-failure --video=retain-on-failure
 --tracing=retain-on-failure` (pytest-playwright's own built-in flags, set
 as defaults in `pyproject.toml` — no hand-rolled capture code).

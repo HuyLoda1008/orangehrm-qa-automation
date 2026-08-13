@@ -21,7 +21,7 @@ def test_delete_single_employee_removes_from_list(
     employee_list_page.delete_employee(data.first_name)
 
     assert not employee_list_page.is_employee_listed(data.first_name)
-    assert not api_client.employee_exists(emp_number)
+    api_client.wait_until_deleted(emp_number)
 
 
 @pytest.mark.regression
@@ -42,8 +42,8 @@ def test_delete_multiple_selected_employees(
         employee_list_page.search_by_name(data_b.first_name, data_b.first_name)
         employee_list_page.delete_employee(data_b.first_name)
 
-        assert not api_client.employee_exists(emp_a)
-        assert not api_client.employee_exists(emp_b)
+        api_client.wait_until_deleted(emp_a)
+        api_client.wait_until_deleted(emp_b)
     finally:
         # Best-effort: in case a delete step above failed partway through.
         for emp_number in (emp_a, emp_b):

@@ -24,6 +24,7 @@ explicit "API-level verification" requirement, with UI assertions as the
 reliable fallback everywhere else.
 """
 
+import time
 from typing import Any, Dict, List
 
 from playwright.sync_api import APIRequestContext
@@ -98,3 +99,20 @@ class OrangeHRMApiClient:
             headers=_HEADERS,
         )
         assert response.status == 200, f"delete_employees failed: {response.status} {response.text()}"
+
+    def wait_until_deleted(self, emp_number: int, timeout: float = 10.0, interval: float = 1.0) -> None:
+        """Polls employee_exists() instead of checking once. Confirmed live
+        (including under CI's parallel `-n auto` load) that a DELETE
+        returning 200 doesn't always mean an immediately-following GET
+        reflects it -- a brief propagation gap, not a bug in the delete
+        itself. This is the API-side equivalent of
+        EmployeeListPage.expect_employee_listed()'s UI-side polling for the
+        same class of eventual-consistency gap."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not self.employee_exists(emp_number):
+                return
+            time.sleep(interval)
+        assert not self.employee_exists(
+            emp_number
+        ), f"employee {emp_number} still exists via API {timeout}s after delete"
