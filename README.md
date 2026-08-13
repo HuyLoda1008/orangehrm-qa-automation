@@ -5,11 +5,11 @@ pytest) covering the full employee lifecycle on the [OrangeHRM public
 demo](https://opensource-demo.orangehrmlive.com/web/index.php/auth/login),
 plus a K6 performance-testing bonus section.
 
-Architecturally styled after two existing frameworks: **bumblebee** (a
-larger enterprise Playwright+pytest suite) for patterns worth borrowing —
-hybrid API+UI testing, fixture-based cleanup, a small deliberate tag
-taxonomy — and **demoblaze-automation-python** (a smaller, modern
-single-site sibling) for scale-appropriate discipline: a thin `BasePage`,
+Architecture draws on two influences: patterns worth borrowing from a
+larger enterprise Playwright+pytest suite — hybrid API+UI testing,
+fixture-based cleanup, a small deliberate tag taxonomy — and
+**demoblaze-automation-python** (a smaller, modern single-site sibling
+project) for scale-appropriate discipline: a thin `BasePage`,
 role/label-first locators, a POM-boundary AST check, and a portable
 failed-tests rerun log. Neither is copied wholesale; see "Key design
 decisions" below for what was deliberately borrowed vs. deliberately left
@@ -91,9 +91,8 @@ a naive "one level up from the label" also fails because the label isn't
 the group's direct child. Only "nearest matching ancestor" resolves
 correctly — found by hitting both wrong answers live before landing here.
 
-**Hybrid API + UI**, same reasoning as bumblebee: the internal API creates
-and deletes test data fast for tests where creation/deletion isn't itself
-under test (`fixtures/employee_fixtures.py`), while UI is used for what's
+**Hybrid API + UI.** The internal API creates and deletes test data fast
+for tests where creation/deletion isn't itself under test (`fixtures/employee_fixtures.py`), while UI is used for what's
 actually being tested (the creation/update/deletion flows themselves) and
 for the assignment's explicit "API-level verification" requirement.
 
@@ -120,20 +119,20 @@ there is currently exactly one real environment (the public demo). This is
 a deliberate architectural choice, not a claim that a staging/prod
 environment exists for this assignment.
 
-**No per-worker-identity/per-worker-cookie scheme.** bumblebee, testing a
-multi-tenant multi-agency product, gives each of its 8 parallel workers a
-fixed, separate user identity and session for the whole run. OrangeHRM's
-demo is a *single shared instance*, not multi-tenant — that whole layer of
-complexity doesn't apply here and is intentionally not built. Each test
-instead gets a fresh Playwright browser context (via `admin_page`) and its
-own uniquely-generated data.
+**No per-worker-identity/per-worker-cookie scheme.** A multi-tenant,
+multi-agency product testing at enterprise scale typically needs each
+parallel worker to carry a fixed, separate user identity and session for
+the whole run. OrangeHRM's demo is a *single shared instance*, not
+multi-tenant — that whole layer of complexity doesn't apply here and is
+intentionally not built. Each test instead gets a fresh Playwright browser
+context (via `admin_page`) and its own uniquely-generated data.
 
 **Login via UI, not storageState reuse.** Every test logs in fresh through
 the UI (`fixtures/auth_fixtures.py:admin_page`). For a suite this size
 (22 tests, ~5 minutes total) the login itself is a small fraction of
-runtime — a storageState-caching scheme (as bumblebee uses, necessary at
-its scale) would add real complexity for negligible speedup here. A
-deliberate simplicity choice, not an oversight.
+runtime — a storageState-caching scheme (worthwhile at much larger scale)
+would add real complexity for negligible speedup here. A deliberate
+simplicity choice, not an oversight.
 
 ## 4. Setup
 
@@ -185,8 +184,7 @@ reliable:
 - `fixtures/employee_fixtures.py:created_employee` creates via API (fast),
   yields the data, and **always** attempts cleanup on teardown — wrapped in
   `try/except` that only logs a warning on failure, never raises, so a
-  failed cleanup can never mask the real test's pass/fail result (the same
-  reasoning bumblebee's own fixture cleanup uses).
+  failed cleanup can never mask the real test's pass/fail result.
 - Honest caveat: if a CI run is killed mid-test (timeout, cancelled job),
   a created employee/user can be left behind. There is no automated sweep
   for this — an occasional leaked row with an obviously-generated name
@@ -207,8 +205,9 @@ reliable:
 | `api` | exercises the internal OrangeHRM API directly |
 | `ui` | UI-only assertions, no API involved |
 
-Deliberately ~8 markers, not bumblebee's organically-grown-over-years 55 —
-right-sized for a 3-day solo project, not a multi-year enterprise suite.
+Deliberately ~8 markers, not the dozens a framework can organically grow to
+over years — right-sized for a 3-day solo project, not a multi-year
+enterprise suite.
 `--strict-markers` is on, so a typo'd marker fails loudly instead of
 silently matching nothing.
 
@@ -225,10 +224,9 @@ silently matching nothing.
 - A `pytest_terminal_summary` hook in `tests/conftest.py` writes
   `reports/failed_tests.log` — a ready `-k` OR-expression of whatever
   failed — after any run with failures. `make rerun-failed` re-runs
-  exactly that subset. This mirrors bumblebee's `!failed_tests.log`: a
-  **deliberate, reviewed** re-run of a specific failing subset (e.g. after
-  pulling the log out of a CI artifact), distinct from the immediate
-  in-run retry above.
+  exactly that subset — a **deliberate, reviewed** re-run of a specific
+  failing subset (e.g. after pulling the log out of a CI artifact),
+  distinct from the immediate in-run retry above.
 
 **Smart waiting, not blind sleeps.** Zero bare `page.wait_for_timeout()`
 calls with an unexplained magic number anywhere in this codebase. Every

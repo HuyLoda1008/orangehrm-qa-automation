@@ -18,11 +18,11 @@ expect.set_options(timeout=15_000)
 # pytest-playwright's own built-in --screenshot/--video/--tracing flags (set
 # as defaults in pyproject.toml addopts) -- no hand-rolled capture code here.
 
-# Mirrors bumblebee's `download/!failed_tests.log`: after a run with
-# failures, this holds a ready-to-paste `-k` expression so the failing
-# subset can be re-run without re-running the whole suite (`make
-# rerun-failed`). A flat file, not pytest's own --lf cache, so it survives
-# being copied out of a CI artifact and reused on a different machine.
+# After a run with failures, this holds a ready-to-paste `-k` expression so
+# the failing subset can be re-run without re-running the whole suite
+# (`make rerun-failed`). A flat file, not pytest's own --lf cache, so it
+# survives being copied out of a CI artifact and reused on a different
+# machine.
 FAILED_TESTS_LOG = Path("reports/failed_tests.log")
 
 
