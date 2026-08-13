@@ -100,13 +100,19 @@ for the assignment's explicit "API-level verification" requirement.
 calls `/web/index.php/api/v2/pim/employees[...]` internally; these are not
 part of OrangeHRM's official, supported REST API product, but they're
 reachable with the same session cookie a UI login already establishes (no
-separate token). Three real gotchas found only by capturing live network
+separate token). Several real gotchas found only by capturing live network
 traffic, not guessable from the URL alone:
 - `PUT .../employees/{id}` (matching the create/get/delete URL pattern) is
   403 Unauthorized. The real update route is
-  `PUT .../employees/{id}/personal-details`, and it requires the *full*
-  personal-details payload shape the UI always sends (see
-  `utils/api_client.py` docstring), not just the changed fields.
+  `PUT .../employees/{id}/personal-details`.
+- That route's accepted payload shape isn't stable over time: a larger
+  payload (mirroring every field the UI's own request included) was
+  accepted at first, then rejected with 422 on a later run against the
+  same fields with no code change on this side — the server's accepted
+  schema shifted. `utils/api_client.py:update_employee()` now sends a
+  minimal, confirmed-working payload instead of chasing the server's
+  current shape. Live evidence for "undocumented API, can change without
+  notice," not just a hedge in this README.
 - `DELETE .../employees` only accepts a JSON body `{"ids": [...]}` — a
   query-param form (`ids[]=`) returns 404.
 - Every mutating request needs an `X-Requested-With: XMLHttpRequest`

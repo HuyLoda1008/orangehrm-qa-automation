@@ -12,11 +12,11 @@ authenticated (no separate token). Confirmed live against the demo instance:
   matching the create/get/delete URL pattern.
 - PUT .../employees/{id}/personal-details -> the ACTUAL update route (found
   by capturing the request the product's own Save button sends -- not
-  guessable from the URL pattern alone). Requires the full personal-details
-  payload shape (firstName/lastName/middleName plus several optional
-  fields the UI always sends, e.g. otherId/drivingLicenseNo/gender/
-  birthday/smoker/militaryService) -- update_employee() below sends the
-  same shape, defaulting the fields this project doesn't model.
+  guessable from the URL pattern alone). Its accepted payload shape isn't
+  stable: an earlier, larger payload (mirroring every field the UI's own
+  request included) was accepted, then later rejected with 422 on the
+  same fields with no code change on this side -- see update_employee()
+  below for the minimal, currently-working payload used instead.
 
 This is intentionally undocumented/unofficial (not OrangeHRM's public,
 supported REST API product) -- used here to satisfy the assignment's
@@ -59,6 +59,18 @@ class OrangeHRMApiClient:
         return result
 
     def update_employee(self, emp_number: int, data: EmployeeData) -> Dict[str, Any]:
+        # Deliberately minimal payload: firstName/middleName/lastName/
+        # employeeId are the fields this project actually models and were
+        # confirmed live to be accepted alone. An earlier version of this
+        # method also sent several extra fields captured from the UI's own
+        # request body (otherId, drivingLicenseNo, ssnNumber, sinNumber,
+        # nickname, smoker, militaryService) -- some of those started being
+        # rejected with 422 "Invalid Parameter" on a later run against the
+        # same demo instance with no code change on this side, i.e. the
+        # server's accepted schema shifted. Real, live evidence for the
+        # "undocumented internal API, can change without notice" caveat in
+        # the README -- the fix is sending less, not chasing the server's
+        # current shape.
         response = self._request.put(
             f"{self._base_url}{EMPLOYEES_PATH}/{emp_number}/personal-details",
             data={
@@ -66,16 +78,6 @@ class OrangeHRMApiClient:
                 "middleName": data.middle_name,
                 "lastName": data.last_name,
                 "employeeId": data.employee_id,
-                "otherId": "",
-                "drivingLicenseNo": "",
-                "drivingLicenseExpiredDate": None,
-                "gender": None,
-                "birthday": None,
-                "ssnNumber": "",
-                "sinNumber": "",
-                "nickname": "",
-                "smoker": False,
-                "militaryService": "",
             },
             headers=_HEADERS,
         )
